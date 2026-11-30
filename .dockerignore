@@ -1,0 +1,16 @@
+.git
+.dart_tool
+.idea
+.vscode
+.claude
+build
+android
+ios
+macos
+linux
+windows
+expense app
+*.iml
+.DS_Store
+.flutter-plugins-dependencies
+Jenkinsfile
