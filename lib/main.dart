@@ -160,6 +160,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
+  double _categoryTotal(Category category) => _registeredExpenses
+      .where((e) => e.category == category)
+      .fold(0.0, (sum, e) => sum + e.amount);
+
+  double get _maxCategoryTotal => Category.values
+      .map(_categoryTotal)
+      .fold(0.0, (max, total) => total > max ? total : max);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -190,28 +198,24 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 end: Alignment.topCenter,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Row(
               children: [
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: const [
-                      Expanded(child: ChartBar(fill: 0.6)),
-                      Expanded(child: ChartBar(fill: 0.9)),
-                    ],
+                for (final category in Category.values)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: ChartBar(
+                            fill: _maxCategoryTotal == 0
+                                ? 0
+                                : _categoryTotal(category) / _maxCategoryTotal,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Icon(iconForCategory(category)),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: const [
-                    Icon(Icons.fastfood),
-                    Icon(Icons.movie),
-                    Icon(Icons.flight_takeoff),
-                    Icon(Icons.work),
-                  ],
-                ),
               ],
             ),
           ),
@@ -269,6 +273,7 @@ class ChartBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: FractionallySizedBox(
+        alignment: Alignment.bottomCenter,
         heightFactor: fill,
         child: DecoratedBox(
           decoration: BoxDecoration(
