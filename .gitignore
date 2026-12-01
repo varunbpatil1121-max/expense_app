@@ -52,3 +52,6 @@ app.*.map.json
 # Local secrets for docker compose
 .env
 node_modules/
+
+# Local Kubernetes secret (see k8s/secret.example.yaml)
+/k8s/secret.yaml

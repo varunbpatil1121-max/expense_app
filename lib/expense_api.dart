@@ -30,8 +30,12 @@ class ExpenseApi {
   static const _timeout = Duration(seconds: 10);
   static const _jsonHeaders = {'Content-Type': 'application/json'};
 
-  Uri _expenseUri([String? id]) =>
-      Uri.parse(id == null ? '$baseUrl/expenses' : '$baseUrl/expenses/$id');
+  // A relative baseUrl such as "/api" (used on Kubernetes, where nginx
+  // forwards /api to the server) is resolved against the page's address.
+  // Absolute URLs like http://localhost:3000 are returned unchanged.
+  Uri _expenseUri([String? id]) => Uri.base.resolve(
+        id == null ? '$baseUrl/expenses' : '$baseUrl/expenses/$id',
+      );
 
   Future<List<Expense>> fetchAll() async {
     await _uploadOldLocalExpenses();

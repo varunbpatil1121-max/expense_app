@@ -1,0 +1,12 @@
+# Non-secret MongoDB settings shared by the server and Mongo Express.
+# Credentials stay in the mongo-credentials Secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongo-config
+  namespace: expense-app
+data:
+  # Name of the mongo Service (k8s/mongo.yaml)
+  MONGO_HOST: mongo
+  MONGO_PORT: "27017"
+  DB_NAME: expense_app

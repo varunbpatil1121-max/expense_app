@@ -1,0 +1,84 @@
+# Mongo Express: web UI for browsing the expense_app database.
+# Exposed outside the cluster on NodePort 30081 (and via the Ingress).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo-express
+  namespace: expense-app
+  labels:
+    app: mongo-express
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongo-express
+  template:
+    metadata:
+      labels:
+        app: mongo-express
+    spec:
+      containers:
+        - name: mongo-express
+          image: mongo-express:1.0.2
+          ports:
+            - name: http
+              containerPort: 8081
+          env:
+            - name: MONGO_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mongo-credentials
+                  key: MONGO_ROOT_USERNAME
+            - name: MONGO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mongo-credentials
+                  key: MONGO_ROOT_PASSWORD
+            - name: MONGO_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: mongo-config
+                  key: MONGO_HOST
+            - name: MONGO_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: mongo-config
+                  key: MONGO_PORT
+            - name: ME_CONFIG_MONGODB_URL
+              value: mongodb://$(MONGO_ROOT_USERNAME):$(MONGO_ROOT_PASSWORD)@$(MONGO_HOST):$(MONGO_PORT)/
+            # Log in to the UI with the same MongoDB root username/password
+            - name: ME_CONFIG_BASICAUTH_USERNAME
+              value: $(MONGO_ROOT_USERNAME)
+            - name: ME_CONFIG_BASICAUTH_PASSWORD
+              value: $(MONGO_ROOT_PASSWORD)
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo-express
+  namespace: expense-app
+  labels:
+    app: mongo-express
+spec:
+  # External service, like in the tutorial. On Minikube open it with:
+  #   minikube service mongo-express -n expense-app --url
+  type: LoadBalancer
+  selector:
+    app: mongo-express
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
+      nodePort: 30081
