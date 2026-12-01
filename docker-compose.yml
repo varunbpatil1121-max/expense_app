@@ -1,0 +1,50 @@
+services:
+  # Flutter web app, built by the Dockerfile and served by nginx
+  web:
+    build: .
+    ports:
+      # 8080 is used by Jenkins on this machine
+      - "8088:80"
+    restart: unless-stopped
+
+  # Express API that the app talks to; it reads and writes MongoDB
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    ports:
+      - "3000:3000"
+    environment:
+      MONGO_URL: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/?authSource=admin
+      DB_NAME: expense_app
+
+  # MongoDB database (official image from Docker Hub)
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    ports:
+      # Host port 27018 so it can run next to the Homebrew mongod on 27017.
+      # Containers still reach it as mongo:27017.
+      - "127.0.0.1:27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+
+  # Mongo Express: web UI for browsing the database
+  mongo-express:
+    image: mongo-express:1.0.2
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    ports:
+      # Only this computer can open it, so no login popup is needed
+      - "127.0.0.1:8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/
+      ME_CONFIG_BASICAUTH: "false"
+
+volumes:
+  mongo-data:

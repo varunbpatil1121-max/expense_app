@@ -2,8 +2,8 @@
 
 import 'package:flutter/material.dart';
 import 'expense.dart';
+import 'expense_api.dart';
 import 'expense_item.dart';
-import 'expense_storage.dart';
 import 'new_expense.dart';
 
 final ColorScheme kColorScheme = ColorScheme.fromSeed(
@@ -40,12 +40,12 @@ Future<void> main() async {
           ),
         ),
         textTheme: ThemeData().textTheme.copyWith(
-              titleLarge: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: kColorScheme.onSecondaryContainer,
-                fontSize: 16,
-              ),
-            ),
+          titleLarge: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: kColorScheme.onSecondaryContainer,
+            fontSize: 16,
+          ),
+        ),
       ),
       themeMode: ThemeMode.system,
       home: const ExpensesScreen(),
@@ -61,9 +61,10 @@ class ExpensesScreen extends StatefulWidget {
 }
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
-  final ExpenseStorage _storage = ExpenseStorage();
+  final ExpenseApi _api = ExpenseApi();
   List<Expense> _registeredExpenses = [];
   bool _isLoading = true;
+  String? _loadError;
 
   @override
   void initState() {
@@ -71,22 +72,52 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     _loadExpenses();
   }
 
-  // Loads saved expenses from the device
+  // Loads expenses from the server
   Future<void> _loadExpenses() async {
-    final expenses = await _storage.load();
     setState(() {
-      _registeredExpenses = expenses;
-      _isLoading = false;
+      _isLoading = true;
+      _loadError = null;
     });
+    try {
+      final expenses = await _api.fetchAll();
+      if (!mounted) return;
+      setState(() {
+        _registeredExpenses = expenses;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = 'Could not reach the server at ${_api.baseUrl}.';
+        _isLoading = false;
+      });
+    }
   }
 
-  // Updates the list, sorts newest first, and saves it to the device
-  void _updateExpenses(void Function(List<Expense>) change) {
+  // Updates the list right away (newest first), then sends the change to the
+  // server. If the server call fails, the change is rolled back.
+  Future<void> _updateExpenses(
+    void Function(List<Expense>) change,
+    void Function(List<Expense>) undo,
+    Future<void> Function() sync,
+  ) async {
     setState(() {
       change(_registeredExpenses);
       _registeredExpenses.sort((a, b) => b.date.compareTo(a.date));
     });
-    _storage.save(_registeredExpenses);
+    try {
+      await sync();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        undo(_registeredExpenses);
+        _registeredExpenses.sort((a, b) => b.date.compareTo(a.date));
+      });
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save. Check the server.')),
+      );
+    }
   }
 
   // Function to open the bottom sheet modal for adding a new expense
@@ -100,13 +131,21 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
-  // Function that adds the new expense and saves it to the device
+  // Function that adds the new expense and saves it on the server
   void _addExpense(Expense expense) {
-    _updateExpenses((list) => list.add(expense));
+    _updateExpenses(
+      (list) => list.add(expense),
+      (list) => list.remove(expense),
+      () => _api.save(expense),
+    );
   }
 
   void _removeExpense(Expense expense) {
-    _updateExpenses((list) => list.remove(expense));
+    _updateExpenses(
+      (list) => list.remove(expense),
+      (list) => list.add(expense),
+      () => _api.delete(expense),
+    );
 
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -115,9 +154,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         content: const Text('Expense deleted.'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () {
-            _updateExpenses((list) => list.add(expense));
-          },
+          onPressed: () => _addExpense(expense),
         ),
       ),
     );
@@ -147,7 +184,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               gradient: LinearGradient(
                 colors: [
                   Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.05)
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
                 ],
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
@@ -174,34 +211,47 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     Icon(Icons.flight_takeoff),
                     Icon(Icons.work),
                   ],
-                )
+                ),
               ],
             ),
           ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _registeredExpenses.isEmpty
-                    ? const Center(
-                        child: Text('No expenses found. Start adding some!'),
-                      )
-                    : ListView.builder(
-                        itemCount: _registeredExpenses.length,
-                        itemBuilder: (ctx, index) => Dismissible(
-                          key: ValueKey(_registeredExpenses[index].id),
-                          background: Container(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .error
-                                .withValues(alpha: 0.75),
-                            margin: const EdgeInsets.symmetric(horizontal: 16),
-                          ),
-                          onDismissed: (direction) {
-                            _removeExpense(_registeredExpenses[index]);
-                          },
-                          child: ExpenseItem(_registeredExpenses[index]),
+                : _loadError != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_loadError!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: _loadExpenses,
+                          child: const Text('Retry'),
                         ),
+                      ],
+                    ),
+                  )
+                : _registeredExpenses.isEmpty
+                ? const Center(
+                    child: Text('No expenses found. Start adding some!'),
+                  )
+                : ListView.builder(
+                    itemCount: _registeredExpenses.length,
+                    itemBuilder: (ctx, index) => Dismissible(
+                      key: ValueKey(_registeredExpenses[index].id),
+                      background: Container(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.error.withValues(alpha: 0.75),
+                        margin: const EdgeInsets.symmetric(horizontal: 16),
                       ),
+                      onDismissed: (direction) {
+                        _removeExpense(_registeredExpenses[index]);
+                      },
+                      child: ExpenseItem(_registeredExpenses[index]),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -224,7 +274,9 @@ class ChartBar extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.rectangle,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.65),
+            color: Theme.of(
+              context,
+            ).colorScheme.primary.withValues(alpha: 0.65),
           ),
         ),
       ),
