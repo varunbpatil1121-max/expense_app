@@ -274,6 +274,9 @@ class ChartBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: FractionallySizedBox(
         alignment: Alignment.bottomCenter,
+        // Without widthFactor the bar may shrink to 0 width (an empty
+        // DecoratedBox takes the smallest size it's allowed)
+        widthFactor: 1,
         heightFactor: fill,
         child: DecoratedBox(
           decoration: BoxDecoration(
