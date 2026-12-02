@@ -1,0 +1,8 @@
+apiVersion: v2
+name: expense-app
+description: Expense app (Flutter web + Express API + MongoDB + Mongo Express) on Kubernetes
+type: application
+# Chart version: bump when the templates change
+version: 0.1.0
+# Web image tag that this chart deploys by default
+appVersion: "1.3"

@@ -1,0 +1,18 @@
+# Apply the whole stack with:  kubectl apply -k k8s/
+# Preview what will be applied:  kubectl kustomize k8s/
+#
+# Not included (created by hand, they hold private data):
+#   - Secret mongo-credentials  (see examples/secret.example.yaml)
+#   - Secret expense-tls        (see README.md, "HTTPS")
+# Not included (optional learning files): examples/storage.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - config.yaml
+  - mongo.yaml
+  - server.yaml
+  - web.yaml
+  - mongo-express.yaml
+  - ingress.yaml

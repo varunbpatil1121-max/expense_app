@@ -1,7 +1,12 @@
-# Ingress: reach the app by hostname instead of a NodePort.
+# Ingress: reach the app by hostname over HTTPS.
 # Needs the Minikube ingress addon:  minikube addons enable ingress
 # Then add to /etc/hosts:  127.0.0.1 expense.local db.expense.local
 # and keep `minikube tunnel` running (Docker driver on macOS).
+#
+# HTTPS uses the Secret expense-tls (a self-signed certificate, see
+# k8s/README.md). If the Secret is missing, ingress-nginx falls back to its
+# built-in "Fake Certificate", so the site still loads with a warning.
+# Plain http:// requests are redirected to https://.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -9,7 +14,13 @@ metadata:
   namespace: expense-app
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+        - expense.local
+        - db.expense.local
+      secretName: expense-tls
   rules:
+    # Host-based routing: the Host header picks the backend Service
     - host: expense.local
       http:
         paths:

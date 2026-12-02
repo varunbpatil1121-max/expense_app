@@ -58,7 +58,7 @@ spec:
       containers:
         - name: web
           # Built with: docker build --build-arg API_URL=/api
-          image: varunpatil1121/expense-app:1.2
+          image: varunpatil1121/expense-app:1.3
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

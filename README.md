@@ -47,11 +47,13 @@ API: `GET /expenses`, `PUT /expenses/:id` (create or replace), `DELETE /expenses
 
 ## Kubernetes (Minikube)
 
-Manifests are in `k8s/`. They run everything in the `expense-app` namespace:
+Manifests are in `k8s/` (Kustomize) and `helm/expense-app` (Helm chart). See
+[k8s/README.md](k8s/README.md) for concepts, HTTPS, Helm, the storage demo and a kubectl cheat sheet.
+They run everything in the `expense-app` namespace:
 
 | Part     | Kind                        | Image                                | Reached at |
 | -------- | --------------------------- | ------------------------------------ | ---------- |
-| Web app  | Deployment (2) + NodePort   | `varunpatil1121/expense-app:1.2`     | NodePort 30088 |
+| Web app  | Deployment (2) + NodePort   | `varunpatil1121/expense-app:1.3`     | NodePort 30088 |
 | API      | Deployment (2) + ClusterIP  | `varunpatil1121/expense-server:1.0`  | `server:3000` (inside the cluster) |
 | MongoDB  | StatefulSet + 1Gi PVC       | `mongo:8.0`                          | `mongo:27017` (inside the cluster) |
 | Mongo Express | Deployment + LoadBalancer | `mongo-express:1.0.2`           | NodePort 30081 (log in with the Mongo root user) |
@@ -66,9 +68,9 @@ forwards it to the API. That's why the web image is built with `API_URL=/api`.
 **Build and push images** (only needed after code changes; bump the tags in `k8s/*.yaml`):
 
 ```sh
-docker build --build-arg API_URL=/api -t varunpatil1121/expense-app:1.2 .
+docker build --build-arg API_URL=/api -t varunpatil1121/expense-app:1.3 .
 docker build -t varunpatil1121/expense-server:1.0 ./server
-docker push varunpatil1121/expense-app:1.2
+docker push varunpatil1121/expense-app:1.3
 docker push varunpatil1121/expense-server:1.0
 ```
 
@@ -78,7 +80,7 @@ docker push varunpatil1121/expense-server:1.0
 kubectl apply -f k8s/namespace.yaml
 # MongoDB credentials from your .env (see k8s/examples/secret.example.yaml)
 kubectl -n expense-app create secret generic mongo-credentials --from-env-file=.env
-kubectl apply -f k8s/
+kubectl apply -k k8s/
 kubectl -n expense-app rollout status statefulset/mongo
 kubectl -n expense-app rollout status deploy/server
 kubectl -n expense-app rollout status deploy/web
@@ -96,7 +98,8 @@ minikube service mongo-express -n expense-app --url
 ```sh
 minikube addons enable ingress
 echo "127.0.0.1 expense.local db.expense.local" | sudo tee -a /etc/hosts
-minikube tunnel        # keep running; then open http://expense.local and http://db.expense.local
+minikube tunnel        # keep running; then open https://expense.local and https://db.expense.local
+# For a trusted certificate instead of the default one, create the expense-tls Secret (k8s/README.md)
 ```
 
 **Useful commands:**

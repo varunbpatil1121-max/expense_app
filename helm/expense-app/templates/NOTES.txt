@@ -1,0 +1,15 @@
+Expense app installed in namespace {{ .Release.Namespace }}.
+
+Watch it start:
+  kubectl -n {{ .Release.Namespace }} get pods -w
+
+Open the web app:
+  minikube service web -n {{ .Release.Namespace }} --url
+{{- if .Values.ingress.enabled }}
+
+Or through the Ingress (needs `minikube tunnel` and /etc/hosts entries):
+  http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}
+{{- if .Values.mongoExpress.enabled }}
+  http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.dbHost }}
+{{- end }}
+{{- end }}
